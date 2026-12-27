@@ -38,18 +38,21 @@
     <section aria-labelledby="research">
       <h2 id="research">Research</h2>
       <article class="entry" id="batchspec">
-        <div class="entry-head"><h3>BatchSpec · Speculative decoding</h3><span>Sep 2026 – Present</span></div>
+        <div class="entry-head"><h3>BatchSpec · Speculative decoding under continuous batching</h3><span>Sep 2026 – Present</span></div>
         <p class="advisor">Advised by <a href="https://faculty.dukekunshan.edu.cn/faculty_profiles/jiacheng-shen">Prof. Jiacheng Shen</a></p>
-        <p>I built a scheduler in vLLM that adapts draft depth and vocabulary size to the workload on the GPU. It also selects which branches the target model should verify.</p>
+        <p>With continuous batching, drafting more tokens can slow down a busy GPU. I built a scheduler in vLLM that uses recent throughput to weigh the expected benefit of drafting against its cost. Once the draft is ready, the scheduler selects branches to verify based on how likely they are to be accepted and how long verification will take.</p>
+        <p>I also designed a way to switch from small, per-node vocabularies to a shared projection as the draft tree grows. At a fixed draft depth, this change alone raised Qwen3-8B throughput by <strong>26.9%</strong> over full-vocabulary drafting on SpecBench with 32 concurrent requests.</p>
       </article>
       <article class="entry" id="memoir">
-        <div class="entry-head"><h3>MEMOIR · Mobile GUI agents</h3><span>Mar – Aug 2026</span></div>
+        <div class="entry-head"><h3>MEMOIR · Reusing actions in mobile GUI agents</h3><span>Mar – Aug 2026</span></div>
         <p class="advisor">Advised by <a href="https://faculty.dukekunshan.edu.cn/faculty_profiles/jiacheng-shen">Prof. Jiacheng Shen</a></p>
-        <p>I helped design rules that let mobile agents reuse successful actions on similar screens. I also implemented the VisionZip baseline for AndroidControl.</p>
+        <p>I implemented a VisionZip baseline and found that nearly halving the visual input barely changed how long a mobile agent took to act. It still generated a lengthy explanation each time it looked for a control.</p>
+        <p>I helped design rules that let the agent reuse successful searches in the accessibility tree. When a rule is reliable, the agent can perform a simple action directly or ask the model to inspect a cropped region. On AndroidControl, MEMOIR achieved a <strong>3.25× speedup per step</strong> over chain-of-thought prompting and improved low-level step accuracy from 65.2% to 69.3%.</p>
       </article>
       <article class="entry" id="foxtail">
-        <div class="entry-head"><h3>Foxtail · Low-bit inference on Hexagon</h3><span>2026</span></div>
-        <p>As part of EdgeFlow, I studied how to overlap weight transfers with matrix computation on Snapdragon chips while limiting contention for on-chip bandwidth.</p>
+        <div class="entry-head"><h3>Foxtail · Low-bit matrix multiplication on Hexagon</h3><span>2026</span></div>
+        <p>I studied how Snapdragon Hexagon can use the same compressed weights for two different workloads. Foxtail uses table lookups to decode one token at a time. For prefill, it splits the 5-bit weights into a 4-bit term and a 1-bit residual, computes both products, and combines the results. Staggering input preparation and output writes helps limit contention for on-chip bandwidth.</p>
+        <p>On a Xiaomi 15 Pro running Llama 3.2-1B, prefill throughput reached <strong>1.70×</strong> that of a baseline that converts the same weights to FP16. Compared with llama.cpp’s 5-bit implementation, faster decoding offset slower prefill and cut total time from 3.71 to 3.10 seconds for a 1,024-token prompt and 128 generated tokens.</p>
       </article>
     </section>
 
