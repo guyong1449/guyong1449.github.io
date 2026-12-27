@@ -24,40 +24,32 @@
       <p class="identity">GUYONG · @guyong1449</p>
       <p class="role">ML Systems &amp; Efficient Inference · Duke Kunshan University</p>
       <p class="contacts"><a href="mailto:rw335@duke.edu">Email</a><span>·</span><a href="https://github.com/guyong1449">GitHub</a><span>·</span><a href="https://guyong.site/">Personal Site · GUYONG</a><span>·</span><span class="wechat">WeChat: wry18851063808</span></p>
-      <nav class="downloads" aria-label="CVs and research guide">
+      <nav class="downloads" aria-label="CVs">
         <a href="/files/ruoying-wang-cv.pdf" lang="en" type="application/pdf">English CV <small>PDF</small></a>
         <a href="/files/ruoying-wang-cv-zh.pdf" lang="zh-CN" type="application/pdf">中文简历 <small>PDF</small></a>
-        <a href="research/">Research walkthroughs <span aria-hidden="true">→</span></a>
       </nav>
     </header>
 
     <section aria-labelledby="about">
       <h2 id="about">About me</h2>
-      <p>I’m an undergraduate at Duke Kunshan University studying applied mathematics and computational sciences on the computer science track. I work on efficient inference, from serving many requests on a GPU to running models on a phone.</p>
-      <p>I start by measuring where time goes. In my recent work, that has meant choosing how many tokens to draft, deciding when a GUI agent can reuse a past action, and balancing weight transfers against matrix computation.</p>
+      <p>I’m an undergraduate at Duke Kunshan University studying computer science. My research focuses on making language models and mobile agents run faster on GPUs and mobile processors.</p>
     </section>
 
     <section aria-labelledby="research">
       <h2 id="research">Research</h2>
       <article class="entry" id="batchspec">
-        <div class="entry-head"><h3>BatchSpec · Adaptive speculative decoding in vLLM</h3><span>Sep 2026 – Present</span></div>
+        <div class="entry-head"><h3>BatchSpec · Speculative decoding</h3><span>Sep 2026 – Present</span></div>
         <p class="advisor">Advised by <a href="https://faculty.dukekunshan.edu.cn/faculty_profiles/jiacheng-shen">Prof. Jiacheng Shen</a></p>
-        <p>I built a scheduler that uses batch load and GPU timing to set draft depth, then selects which branches to verify. With few active branches, each gets a shortlist of 2,048 tokens. As the tree grows, a shared matrix multiply over 34,048 tokens becomes faster. Qwen3 still verifies with its full vocabulary.</p>
-        <p>On one NVIDIA L20 running Qwen3-8B, switching vocabularies raised SpecBench throughput from <strong>937 to 1,189 tokens/s (+26.9%)</strong> at 32 concurrent requests. Both runs used five draft steps and adaptive verification. With full-tree verification, gains on GSM8K ranged from <strong>7.0% to 26.6%</strong> across seven batch sizes.</p>
-        <a class="detail" href="research/#batchspec">Follow a batch through the scheduler <span aria-hidden="true">→</span></a>
+        <p>I built a scheduler in vLLM that adapts draft depth and vocabulary size to the workload on the GPU. It also selects which branches the target model should verify.</p>
       </article>
       <article class="entry" id="memoir">
-        <div class="entry-head"><h3>MEMOIR · Memory reuse for mobile GUI agents</h3><span>Mar – Aug 2026</span></div>
+        <div class="entry-head"><h3>MEMOIR · Mobile GUI agents</h3><span>Mar – Aug 2026</span></div>
         <p class="advisor">Advised by <a href="https://faculty.dukekunshan.edu.cn/faculty_profiles/jiacheng-shen">Prof. Jiacheng Shen</a></p>
-        <p>I helped design rules that locate controls in the accessibility tree and decide when a past action can be reused. I implemented the VisionZip baseline to test whether processing fewer visual tokens was enough to speed up a step.</p>
-        <p>On AndroidControl with Qwen3-VL-8B, VisionZip reduced visual tokens from 997 to 546 but barely changed latency. MEMOIR cut output from 124 to 26 tokens per step. Against chain-of-thought prompting, latency fell from <strong>3,314 to 1,019 ms (3.25× speedup)</strong> and low-level step accuracy rose from <strong>65.2% to 69.3%</strong>.</p>
-        <a class="detail" href="research/#memoir">See how the agent finds a button <span aria-hidden="true">→</span></a>
+        <p>I helped design rules that let mobile agents reuse successful actions on similar screens. I also implemented the VisionZip baseline for AndroidControl.</p>
       </article>
       <article class="entry" id="foxtail">
-        <div class="entry-head"><h3>Foxtail · Low-bit kernels for EdgeFlow on Hexagon</h3><span>2026</span></div>
-        <p>I studied how weight transfers and matrix computation overlap on Snapdragon 8 Elite. Foxtail uses the same compressed weights for vector lookups during decoding and matrix multiplication during prefill. Staggering the vector work reduces contention for on-chip bandwidth.</p>
-        <p>In the team’s 5-bit Llama 3.2-1B runs, prefill was slower than llama.cpp, but decoding rose from <strong>37.5 to 46.5 tokens/s</strong>. For 1,024 input and 128 output tokens, the whole request took <strong>3.10 s instead of 3.71 s</strong>.</p>
-        <a class="detail" href="research/#foxtail">Follow a weight tile through the processor <span aria-hidden="true">→</span></a>
+        <div class="entry-head"><h3>Foxtail · Low-bit inference on Hexagon</h3><span>2026</span></div>
+        <p>As part of EdgeFlow, I studied how to overlap weight transfers with matrix computation on Snapdragon chips while limiting contention for on-chip bandwidth.</p>
       </article>
     </section>
 
@@ -66,7 +58,7 @@
       <article class="entry">
         <div class="entry-head"><h3>Education Software &amp; AI Platform Engineering</h3><span>Jul 2026 – Present</span></div>
         <p class="affiliation"><a href="https://hanlunls.cn/moban8223/">Foshan Xinglun Laboratory Technology Co., Ltd.</a></p>
-        <p>Built a Moodle question bank covering five HKDSE subjects, with about <strong>11,800 questions and 625+ quizzes</strong>. I automated transcription and publishing, then added AI-assisted grading and assessment reports for teachers. In a live test, the answer page returned its first byte in <strong>about 0.2 seconds</strong>.</p>
+        <p>Built a Moodle question bank covering five HKDSE subjects, with about <strong>11,800 questions and 625+ quizzes</strong>. I automated transcription and publishing, then added AI-assisted grading and assessment reports for teachers.</p>
       </article>
       <article class="entry">
         <div class="entry-head"><h3>Computer Vision Intern</h3><span>May – Aug 2026</span></div>

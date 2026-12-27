@@ -18,12 +18,10 @@ footer{border-top:1px solid var(--rule);padding-top:19px;color:var(--muted);font
 html[lang="zh-CN"] body { font-family: Arial, "Microsoft YaHei", "PingFang SC", sans-serif; line-height: 1.85; }
 h1 span { font-size: .68em; font-weight: 500; margin-left: .16em; letter-spacing: -.02em; }
 .downloads { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 26px; margin-top: 18px; }
-.downloads a, .detail { font-weight: 600; font-size: 14px; text-decoration: underline; text-decoration-color: #abc9b9; text-underline-offset: 4px; }
-.downloads a:hover, .detail:hover { text-decoration-color: currentColor; }
+.downloads a { font-weight: 600; font-size: 14px; text-decoration: underline; text-decoration-color: #abc9b9; text-underline-offset: 4px; }
+.downloads a:hover { text-decoration-color: currentColor; }
 .downloads small { font-size: 11px; color: var(--muted); letter-spacing: .04em; font-weight: 500; }
-.detail { display: inline-block; }
 .entry { scroll-margin-top: 24px; }
-.entry:has(.detail) p:not(.advisor) { margin-bottom: 9px; }
 h1, h2, h3 { text-wrap: balance; }
 p { text-wrap: pretty; }
 @media (max-width: 600px) {

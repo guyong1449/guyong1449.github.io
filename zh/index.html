@@ -24,40 +24,32 @@
       <p class="identity">GUYONG · @guyong1449</p>
       <p class="role">机器学习系统与高效推理 · 昆山杜克大学</p>
       <p class="contacts"><a href="mailto:rw335@duke.edu">邮箱</a><span>·</span><a href="https://github.com/guyong1449">GitHub</a><span>·</span><a href="https://guyong.site/">个人站 · GUYONG</a><span>·</span><span class="wechat">微信：wry18851063808</span></p>
-      <nav class="downloads" aria-label="简历与研究详解">
+      <nav class="downloads" aria-label="简历下载">
         <a href="/files/ruoying-wang-cv.pdf" lang="en" type="application/pdf">English CV <small>PDF</small></a>
         <a href="/files/ruoying-wang-cv-zh.pdf" lang="zh-CN" type="application/pdf">中文简历 <small>PDF</small></a>
-        <a href="research/">项目图解与实测 <span aria-hidden="true">→</span></a>
       </nav>
     </header>
 
     <section aria-labelledby="about">
       <h2 id="about">关于我</h2>
-      <p>我是昆山杜克大学应用数学与计算科学专业计算机科学方向的本科生。我研究如何让模型在不同的硬件和负载下更快地完成推理。</p>
-      <p>最近的三个项目都从实际耗时出发。一批请求同时生成时，先猜几个词最划算？手机智能体点一次按钮，要不要重新分析整个屏幕？在端侧芯片上，搬运权重和做矩阵乘，谁在等谁？</p>
+      <p>我是昆山杜克大学计算机科学方向的本科生，研究如何在 GPU 和移动端芯片上加速大语言模型与智能体推理。</p>
     </section>
 
     <section aria-labelledby="research">
       <h2 id="research">研究经历</h2>
       <article class="entry" id="batchspec">
-        <div class="entry-head"><h3>BatchSpec · 连续批处理下的自适应投机解码</h3><span>2026 年 9 月至今</span></div>
+        <div class="entry-head"><h3>BatchSpec · 投机解码</h3><span>2026 年 9 月至今</span></div>
         <p class="advisor">指导教师 <a href="https://faculty.dukekunshan.edu.cn/faculty_profiles/jiacheng-shen">Jiacheng Shen 教授</a></p>
-        <p>我在 vLLM 中实现了两阶段调度。先根据批次负载和 GPU 耗时决定起草几步，再按各分支的置信度选择送验节点。每层活跃父节点少时，分别筛选 2,048 个词。节点多时，共用一次 34,048 词的矩阵乘。目标模型始终用全词表验证。</p>
-        <p>用单张 NVIDIA L20 运行 Qwen3-8B，固定起草 5 步。在并发 32、开启自适应验证的 SpecBench 测试中，与全词表起草相比，动态词表将端到端吞吐从 <strong>937 提至 1,189 token/s，提升 26.9%</strong>。使用整树验证时，GSM8K 七档并发的增幅为 <strong>7.0% 至 26.6%</strong>。</p>
-        <a class="detail" href="research/#batchspec">跟着一批请求走完一轮推理 <span aria-hidden="true">→</span></a>
+        <p>我在 vLLM 中实现了投机解码调度器，根据批次负载与 GPU 耗时调整起草深度和词表大小，再挑选值得验证的候选分支。</p>
       </article>
       <article class="entry" id="memoir">
-        <div class="entry-head"><h3>MEMOIR · 移动端 GUI 智能体的操作记忆复用</h3><span>2026 年 3 月至 8 月</span></div>
+        <div class="entry-head"><h3>MEMOIR · 移动端 GUI 智能体</h3><span>2026 年 3 月至 8 月</span></div>
         <p class="advisor">指导教师 <a href="https://faculty.dukekunshan.edu.cn/faculty_profiles/jiacheng-shen">Jiacheng Shen 教授</a></p>
-        <p>我参与设计了基于无障碍树的控件定位规则，用界面相似度和预测成功率判断能否复用操作。为检验只减少视觉输入能省多少时间，我实现了 VisionZip 对照，并在 AndroidControl 上评测。</p>
-        <p>在 Qwen3-VL-8B 上，VisionZip 把视觉 token 从 997 个减到 546 个，单步耗时几乎没变。与思维链提示相比，MEMOIR 把每步输出从 124 个 token 减到 26 个，单步耗时从 <strong>3,314 降至 1,019 毫秒，加速 3.25 倍</strong>，低层指令单步准确率从 <strong>65.2% 提至 69.3%</strong>。</p>
-        <a class="detail" href="research/#memoir">看智能体怎样找到搜索按钮 <span aria-hidden="true">→</span></a>
+        <p>我参与设计了界面操作复用规则，让智能体在相似页面上更快地找到控件，并实现了 AndroidControl 上的 VisionZip 对照。</p>
       </article>
       <article class="entry" id="foxtail">
-        <div class="entry-head"><h3>Foxtail · EdgeFlow 中的 Hexagon 低位宽算子</h3><span>2026 年</span></div>
-        <p>我参与研究骁龙 8 至尊版上权重搬运与矩阵计算的重叠。Foxtail 用同一份压缩权重，解码时让向量单元查表，预填充时交给矩阵单元并行计算。错开上一块的后处理和下一块的权重准备，可以减轻片上带宽争用。</p>
-        <p>团队在 5 位 Llama 3.2-1B 上实测，Foxtail 的预填充慢于 llama.cpp，解码吞吐却从 <strong>37.5 提至 46.5 token/s</strong>。输入 1,024 个、生成 128 个 token 时，整次请求的耗时从 <strong>3.71 降到 3.10 秒</strong>。</p>
-        <a class="detail" href="research/#foxtail">看权重如何搬运、计算和写回 <span aria-hidden="true">→</span></a>
+        <div class="entry-head"><h3>Foxtail · 端侧低位宽算子</h3><span>2026 年</span></div>
+        <p>我参与了 EdgeFlow 的低位宽算子研究，分析骁龙芯片上权重搬运与矩阵计算如何重叠，以及向量单元和矩阵单元如何共享片上带宽。</p>
       </article>
     </section>
 
@@ -66,7 +58,7 @@
       <article class="entry">
         <div class="entry-head"><h3>教育软件与 AI 平台工程</h3><span>2026 年 7 月至今</span></div>
         <p class="affiliation"><a href="https://hanlunls.cn/moban8223/">佛山兴伦实验室科技有限公司</a></p>
-        <p>搭建了覆盖 HKDSE 五科的 Moodle 题库，收录约 <strong>1.18 万道题、625 套以上测验</strong>。实现试题自动转录、发布和审核，并为教师提供 AI 辅助批阅及学情分析。实测学生答题页的<strong>首字节时间约为 0.2 秒</strong>。</p>
+        <p>搭建了覆盖 HKDSE 五科的 Moodle 题库，收录约 <strong>1.18 万道题、625 套以上测验</strong>。实现试题自动转录、发布和审核，并为教师提供 AI 辅助批阅及学情分析。</p>
       </article>
       <article class="entry">
         <div class="entry-head"><h3>计算机视觉实习生</h3><span>2026 年 5 月至 8 月</span></div>
