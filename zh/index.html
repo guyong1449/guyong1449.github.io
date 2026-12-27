@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Ruoying Wang，昆山杜克大学本科生，研究高效模型推理、部署与机器学习系统，包括推测解码、移动端 GUI 智能体和视觉推理流水线。">
+  <meta name="description" content="王若颖，昆山杜克大学本科生。研究连续批处理下的投机解码、移动端 GUI 智能体和 Hexagon 低位宽推理。">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Ruoying Wang">
-  <meta property="og:description" content="高效模型推理、部署与机器学习系统。">
+  <meta property="og:description" content="王若颖，昆山杜克大学本科生。研究连续批处理下的投机解码、移动端 GUI 智能体和 Hexagon 低位宽推理。">
   <meta property="og:url" content="https://guyong1449.github.io/zh/">
   <link rel="canonical" href="https://guyong1449.github.io/zh/">
   <link rel="alternate" hreflang="en" href="https://guyong1449.github.io/">
@@ -14,73 +14,79 @@
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../styles.css">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"Ruoying Wang","url":"https://guyong1449.github.io/","email":"mailto:rw335@duke.edu","affiliation":{"@type":"CollegeOrUniversity","name":"Duke Kunshan University"},"sameAs":["https://github.com/guyong1449","https://guyong.site/"]}</script>
-  <title>Ruoying Wang</title>
+  <title>王若颖 · Ruoying Wang</title>
 </head>
 <body>
   <main class="page">
     <nav class="lang-switch" aria-label="语言切换"><a href="../" lang="en">English</a><span aria-hidden="true">/</span><a href="./" lang="zh-CN" aria-current="page">中文</a></nav>
     <header class="intro">
-      <h1>Ruoying Wang</h1>
+      <h1>王若颖 <span lang="en">Ruoying Wang</span></h1>
       <p class="identity">GUYONG · @guyong1449</p>
-      <p class="role">AI 基础设施与高效推理 · 昆山杜克大学</p>
+      <p class="role">机器学习系统与高效推理 · 昆山杜克大学</p>
       <p class="contacts"><a href="mailto:rw335@duke.edu">邮箱</a><span>·</span><a href="https://github.com/guyong1449">GitHub</a><span>·</span><a href="https://guyong.site/">个人站 · GUYONG</a><span>·</span><span class="wechat">微信：wry18851063808</span></p>
+      <nav class="downloads" aria-label="简历与研究详解">
+        <a href="/files/ruoying-wang-cv.pdf" lang="en" type="application/pdf">English CV <small>PDF</small></a>
+        <a href="/files/ruoying-wang-cv-zh.pdf" lang="zh-CN" type="application/pdf">中文简历 <small>PDF</small></a>
+        <a href="research/">项目图解与实测 <span aria-hidden="true">→</span></a>
+      </nav>
     </header>
 
     <section aria-labelledby="about">
       <h2 id="about">关于我</h2>
-      <p>我就读于昆山杜克大学应用数学与计算科学专业计算机科学方向，研究如何让 AI 模型更高效地推理与部署。目前的工作涉及推测解码、移动端 GUI 智能体和机器学习系统。</p>
-      <p>我关注算法与运行时实现之间的衔接：减少重复的模型计算、并行化 CPU 侧推理工作，并在完整流水线中测量延迟。</p>
+      <p>我是昆山杜克大学应用数学与计算科学专业计算机科学方向的本科生。我研究如何让模型在不同的硬件和负载下更快地完成推理。</p>
+      <p>最近的三个项目都从实际耗时出发。一批请求同时生成时，先猜几个词最划算？手机智能体点一次按钮，要不要重新分析整个屏幕？在端侧芯片上，搬运权重和做矩阵乘，谁在等谁？</p>
     </section>
 
     <section aria-labelledby="research">
       <h2 id="research">研究经历</h2>
-      <article class="entry">
-        <div class="entry-head"><h3>免训练推测解码与 Token 复用</h3><span>2026 年 8 月至今</span></div>
-        <p class="advisor">导师：<a href="https://faculty.dukekunshan.edu.cn/faculty_profiles/jiacheng-shen">Jiacheng Shen 教授</a></p>
-        <p>优化免训练大语言模型推理中的草稿生成路径。通过多源后缀检索、基于 Trie 的候选融合，以及考虑置信度与成本的选择策略，在 Llama 3.1-8B、NVIDIA A40 的五次完整基准测试中，相比原始 Suffix proposer 将<strong>解码阶段实际耗时降低 20.4%</strong>。</p>
-        <p>将逐请求串行推测改为跨请求批量并行草稿生成，采用持久化 C++ 线程池并释放 GIL。批量大小为 16 时，CPU 草稿生成耗时由 280.6 μs 降至 102.9 μs（<strong>加速 2.73 倍</strong>），生成结果保持逐位一致。</p>
+      <article class="entry" id="batchspec">
+        <div class="entry-head"><h3>BatchSpec · 连续批处理下的自适应投机解码</h3><span>2026 年 9 月至今</span></div>
+        <p class="advisor">指导教师 <a href="https://faculty.dukekunshan.edu.cn/faculty_profiles/jiacheng-shen">Jiacheng Shen 教授</a></p>
+        <p>我在 vLLM 中实现了两阶段调度。先根据批次负载和 GPU 耗时决定起草几步，再按各分支的置信度选择送验节点。每层活跃父节点少时，分别筛选 2,048 个词。节点多时，共用一次 34,048 词的矩阵乘。目标模型始终用全词表验证。</p>
+        <p>用单张 NVIDIA L20 运行 Qwen3-8B，固定起草 5 步。在并发 32、开启自适应验证的 SpecBench 测试中，与全词表起草相比，动态词表将端到端吞吐从 <strong>937 提至 1,189 token/s，提升 26.9%</strong>。使用整树验证时，GSM8K 七档并发的增幅为 <strong>7.0% 至 26.6%</strong>。</p>
+        <a class="detail" href="research/#batchspec">跟着一批请求走完一轮推理 <span aria-hidden="true">→</span></a>
       </article>
-      <article class="entry">
-        <div class="entry-head"><h3>MEMOIR：移动端 GUI 智能体运行时加速</h3><span>2026 年 3 月至 8 月</span></div>
-        <p class="advisor">导师：<a href="https://faculty.dukekunshan.edu.cn/faculty_profiles/jiacheng-shen">Jiacheng Shen 教授</a></p>
-        <p>共同设计精简的推理复用 DSL 与基于置信度的记忆检索，复用成功的 GUI 操作经验，减少重复的视觉语言模型推理。在 AndroidControl 与 Qwen3-VL 8B 上，单步耗时由 3,314 ms 降至 1,019 ms（<strong>加速 3.25 倍</strong>）；相较思维链智能体，底层步骤准确率由 65.2% 提升至 69.3%。论文已投稿 ICLR。</p>
+      <article class="entry" id="memoir">
+        <div class="entry-head"><h3>MEMOIR · 移动端 GUI 智能体的操作记忆复用</h3><span>2026 年 3 月至 8 月</span></div>
+        <p class="advisor">指导教师 <a href="https://faculty.dukekunshan.edu.cn/faculty_profiles/jiacheng-shen">Jiacheng Shen 教授</a></p>
+        <p>我参与设计了基于无障碍树的控件定位规则，用界面相似度和预测成功率判断能否复用操作。为检验只减少视觉输入能省多少时间，我实现了 VisionZip 对照，并在 AndroidControl 上评测。</p>
+        <p>在 Qwen3-VL-8B 上，VisionZip 把视觉 token 从 997 个减到 546 个，单步耗时几乎没变。与思维链提示相比，MEMOIR 把每步输出从 124 个 token 减到 26 个，单步耗时从 <strong>3,314 降至 1,019 毫秒，加速 3.25 倍</strong>，低层指令单步准确率从 <strong>65.2% 提至 69.3%</strong>。</p>
+        <a class="detail" href="research/#memoir">看智能体怎样找到搜索按钮 <span aria-hidden="true">→</span></a>
       </article>
-      <article class="entry">
-        <div class="entry-head"><h3>PACESatMAE：卫星数据分布式预训练</h3><span>2025 年 3 月至 2026 年 5 月</span></div>
-        <p class="advisor">导师：<a href="https://faculty.dukekunshan.edu.cn/faculty_profiles/zuchuan-li">Zuchuan Li 教授</a></p>
-        <p>构建面向 TB 级卫星影像的分布式 PyTorch 训练与流式数据加载流水线，优化多 GPU 吞吐与 I/O 效率。针对 170 多个波段的 PACE 高光谱影像，设计使用可学习嵌入的 256 级光谱 token 化方法。下游叶绿素 a 浓度估计达到 <strong>R² = 0.986</strong>；MAE 预训练使收敛速度提高约 2.5 倍。</p>
+      <article class="entry" id="foxtail">
+        <div class="entry-head"><h3>Foxtail · EdgeFlow 中的 Hexagon 低位宽算子</h3><span>2026 年</span></div>
+        <p>我参与研究骁龙 8 至尊版上权重搬运与矩阵计算的重叠。Foxtail 用同一份压缩权重，解码时让向量单元查表，预填充时交给矩阵单元并行计算。错开上一块的后处理和下一块的权重准备，可以减轻片上带宽争用。</p>
+        <p>团队在 5 位 Llama 3.2-1B 上实测，Foxtail 的预填充慢于 llama.cpp，解码吞吐却从 <strong>37.5 提至 46.5 token/s</strong>。输入 1,024 个、生成 128 个 token 时，整次请求的耗时从 <strong>3.71 降到 3.10 秒</strong>。</p>
+        <a class="detail" href="research/#foxtail">看权重如何搬运、计算和写回 <span aria-hidden="true">→</span></a>
       </article>
     </section>
 
     <section aria-labelledby="experience">
-      <h2 id="experience">实习经历</h2>
+      <h2 id="experience">实习与工程经历</h2>
       <article class="entry">
         <div class="entry-head"><h3>教育软件与 AI 平台工程</h3><span>2026 年 7 月至今</span></div>
         <p class="affiliation"><a href="https://hanlunls.cn/moban8223/">佛山兴伦实验室科技有限公司</a></p>
-        <p>自建并上线基于 Moodle LMS 的 AI 驱动 HKDSE 题库平台，覆盖英语、数学、物理、化学、生物 5 个学科；全库约 <strong>1.18 万题、625+ 套测验</strong>。</p>
-        <p>搭建<strong>“AI 转录 → 自动化部署 → 程序化审批”</strong>题目处理流水线，在后台部署模型推理服务以支持 AI 辅助批卷与测评分析，串联题目管理、批改、分析和学校端交付。</p>
-        <p>学生端真实作答入口页实测 <strong>TTFB 约 0.2 秒</strong>。</p>
+        <p>搭建了覆盖 HKDSE 五科的 Moodle 题库，收录约 <strong>1.18 万道题、625 套以上测验</strong>。实现试题自动转录、发布和审核，并为教师提供 AI 辅助批阅及学情分析。实测学生答题页的<strong>首字节时间约为 0.2 秒</strong>。</p>
       </article>
       <article class="entry">
-        <div class="entry-head"><h3>计算机视觉实习生 · 视觉模型部署与实时推理</h3><span>2026 年 5 月至 8 月</span></div>
+        <div class="entry-head"><h3>计算机视觉实习生</h3><span>2026 年 5 月至 8 月</span></div>
         <p class="affiliation"><a href="https://28.cetc.com.cn/28/319820/319825/1810125/index.html">南京莱斯电子设备有限公司</a></p>
-        <p>构建实时无人机视频推理流水线，结合 YOLOv5 目标检测、Qwen2.5-VL 场景理解与跨帧时序一致性检查。在华为昇腾 910B NPU 上部署视觉模型，采用结构化剪枝、INT8 量化和硬件感知编译，降低模型体积与推理开销。</p>
-        <p>实现五路 720p 视频异步推理流水线，将硬件视频解码、预处理和 NPU 执行重叠，保持<strong>解码到推理的 P95 延迟低于 100 ms</strong>。</p>
+        <p>在华为昇腾 910B 上部署 YOLOv5 和 Qwen2.5-VL，用于实时视频分析。并行处理硬件解码、预处理和模型推理。五路 720p 视频同时运行时，从解码到推理的 <strong>P95 延迟低于 100 毫秒</strong>。</p>
       </article>
     </section>
 
     <section aria-labelledby="education">
       <h2 id="education">教育背景</h2>
       <div class="entry-head"><h3>昆山杜克大学</h3><span>2024 年至 2028 年（预计）</span></div>
-      <p>应用数学与计算科学学士，计算机科学方向。GPA：3.6/4.0。</p>
+      <p>应用数学与计算科学学士，计算机科学方向。GPA 3.6/4.0。</p>
     </section>
 
     <section aria-labelledby="skills">
       <h2 id="skills">技能</h2>
-      <p>Python、C++、Java · PyTorch、分布式训练 · Linux、Docker、Git · CUDA/CANN</p>
+      <p>Python、C++、Java · PyTorch、vLLM、分布式训练 · Linux、Docker、Git · CUDA/CANN</p>
     </section>
 
-    <footer><p>技术笔记、课程记录与创作内容见<a href="https://guyong.site/">个人站</a>。· 更新于 2026 年 10 月</p></footer>
+    <footer><p>技术笔记、课程记录与创作内容见<a href="https://guyong.site/">个人站</a>。· 更新于 2026 年 12 月</p></footer>
   </main>
 </body>
 </html>

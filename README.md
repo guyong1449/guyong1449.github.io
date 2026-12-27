@@ -1,13 +1,9 @@
-# Ruoying Wang — GitHub Pages
+# Ruoying Wang · Research homepage
 
-Source for [guyong1449.github.io](https://guyong1449.github.io/), a small static research homepage based on Ruoying Wang's October 2026 CV. GitHub Pages serves the root of `main` directly; no build step is required.
+[English](https://guyong1449.github.io/) · [中文](https://guyong1449.github.io/zh/)
 
-The separate personal site for notes and creative work is [guyong.site](https://guyong.site/).
+GitHub Pages serves the root of the main branch as a static site. The separate [GUYONG site](https://guyong.site/) hosts notes and creative work.
 
-## Local preview
+The two research guides live in `research/` and `zh/research/`. Both use `research/guide.css` and `research/guide.js`. The printed pages use the static tables, which also work when JavaScript is disabled. The `files/` directory contains the public PDFs.
 
-```sh
-python -m http.server 8000
-```
-
-Open `http://localhost:8000/`.
+To preview the site, run `python -m http.server 8000` in the repository root and open [localhost](http://localhost:8000/).

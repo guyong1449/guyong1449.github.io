@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Research walkthroughs · Ruoying Wang</title>
+  <meta name="description" content="How workload, data movement and hardware shape inference speed in BatchSpec, MEMOIR and Foxtail.">
+  <link rel="canonical" href="https://guyong1449.github.io/research/">
+  <link rel="alternate" hreflang="en" href="https://guyong1449.github.io/research/">
+  <link rel="alternate" hreflang="zh-CN" href="https://guyong1449.github.io/zh/research/">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/research/guide.css">
+  <script src="/research/guide.js" defer></script>
+</head>
+<body>
+  <a href="#batchspec" class="skip">Skip to project details</a>
+  <header class="wrap mast" id="top">
+    <a href="/">← Ruoying Wang</a>
+    <nav aria-label="Downloads and language">
+      <a href="/files/ruoying-wang-cv.pdf">CV (PDF)</a>
+      <a href="/files/ruoying-wang-research.pdf" download>Guide (PDF)</a>
+      <a href="/zh/research/" lang="zh-CN" data-language>中文</a>
+    </nav>
+  </header>
+  <main>
+    <div class="banner wrap">
+      <h1>Where does inference time go?</h1>
+      <p>Follow a batch of requests, a tap on a phone and a tile of compressed weights from input to output. In each case, the hardware changes which shortcut is worth taking.</p>
+      <nav aria-label="Projects">
+        <a href="#batchspec">BatchSpec · GPU scheduling</a>
+        <a href="#memoir">MEMOIR · GUI agents</a>
+        <a href="#foxtail">Foxtail · Mobile kernels</a>
+      </nav>
+    </div>
+<section id="batchspec" class="sheet sheet-1" aria-labelledby="title-1">
+  <div class="running"><b>Ruoying Wang</b><span>ML Systems and Efficient Inference</span></div>
+  <div class="body">
+    <p class="topic">BatchSpec   /   Scheduling</p>
+    <h2 id="title-1">How far should the model draft?</h2>
+    <p class="lead">A draft model proposes several possible continuations. A larger model can check them in one pass. Pruning a branch saves verification time, but the GPU has already paid to draft it. I built a scheduler in vLLM that controls both stages.</p>
+<figure class="figure"><ol class="diagram" style="--n:4"><li class="node"><b>Read the batch</b><span>Live requests, cached context and new prompts</span></li><li class="node"><b>Choose depth F</b><span>Estimate the time and yield of 0 to 6 draft steps</span></li><li class="node"><b>Draft a tree</b><span>EAGLE-3 selects a vocabulary at each level</span></li><li class="node"><b>Verify K nodes</b><span>Qwen3 checks candidates and updates the KV cache</span></li></ol><svg class="feedback" viewBox="0 0 800 26" preserveAspectRatio="none" aria-hidden="true"><path d="M710 0 V20 H90 V5" fill="none" stroke="currentColor" stroke-width="1.55"/><path d="M90 0 L85 9 H95 Z" fill="currentColor"/></svg><span class="looptext">Feed actual tokens and elapsed time back into the next decision. Refill completed slots.</span><figcaption>F is shared by the batch. K counts non-root candidates across requests. With F = 0, Qwen3 decodes directly.</figcaption></figure>
+<h3>The cost of reading the vocabulary</h3>
+<p>I profiled Qwen3-8B on one NVIDIA L20. Scoring and selecting from all 151,936 tokens took <strong>66.7% to 72.9% of draft time</strong> across seven batch sizes. Each node that needs another token is a parent. As the number of parents grows, the faster scoring method changes.</p>
+<figure class="figure"><div class="twoway"><div class="path"><b>Fewer than 200 active parents</b>A 192-dimensional selector adds 1,024 candidates to a shared core of 1,024. Each parent scores just these 2,048 tokens with the original output weights.</div><div class="path"><b>At least 200 active parents</b>All parents reuse one 34,048-token weight matrix. A larger dense multiply can run faster than gathering a different set of rows for every parent.</div></div>
+<figcaption>The router counts real parents before graph padding. The target always checks against all 151,936 tokens.</figcaption></figure>
+<h3>What makes one more draft step worthwhile?</h3>
+<p>For the first step the controller maximizes predicted tokens per millisecond. Later it uses recent throughput to convert the cost of each choice into tokens that the GPU could otherwise have produced.</p>
+<p class="formula">Net gain = expected extra tokens − recent tokens/ms × cost in ms</p>
+<p>Before drafting, the estimate includes drafting, verification and the cache update. Once the tree exists, branch scores replace the prior estimate. Only verification and the update still cost time. A child can be selected only with its ancestors.</p>
+<p class="source">Full SpecBench, five draft steps, full-tree verification. As concurrency rose from 1 to 64, drafting fell from 33.2% to 13.6% of total step time. The readout percentages above cover just the drafting stage.</p>
+
+  </div>
+  <footer class="printfoot"><a href="https://guyong1449.github.io/research/#batchspec">guyong1449.github.io/research/</a><span>December 2026　 <b>01 / 06</b></span></footer>
+</section>
+<section id="walkthrough" class="sheet sheet-2" aria-labelledby="title-2">
+  <div class="running"><b>Ruoying Wang</b><span>ML Systems and Efficient Inference</span></div>
+  <div class="body">
+    <p class="topic">BatchSpec   /   A worked example</p>
+    <h2 id="title-2">Which guesses should we check?</h2>
+    <p class="lead">Suppose two requests, A and B, are generating text. The next step also has room to process part of a new prompt. BatchSpec must decide how much of that step to spend on guesses for A and B.</p>
+<h3>Before drafting, estimate the work on this GPU</h3>
+<p>I split one step into drafting, a target forward pass and a cache update. The cost model reads the number of query rows, the total amount of cached context to scan and the longest scan assigned to one GPU thread block. Two batches with the same request count can have very different costs.</p>
+<figure class="figure"><div class="twoway"><div class="path"><b>A and B only</b>The GPU can replay a captured CUDA Graph. It runs at a preset size, so removing one candidate may leave the execution time unchanged.</div><div class="path"><b>A, B and a new prompt</b>The prompt takes rows in the same target pass. The scheduler estimates the cost for the actual shape in eager mode. A prompt-only step bypasses drafting.</div></div>
+</figure>
+<h3>After drafting, keep the most promising prefixes</h3>
+<p>Consider a tree with two draft levels. A score represents the estimated chance of reaching a node along its entire path. For instance, the score of A₂ is 0.90 × 0.80 = 0.72.</p>
+<figure class="figure"><div class="trees"><div class="tree"><b>Request A</b><div class="branches"><div><span>A₁ · 0.90</span><i>→</i><span class="">A₂ · 0.72</span></div><div><span class="drop">A₃ · 0.08</span></div></div></div><div class="tree"><b>Request B</b><div class="branches"><div><span>B₁ · 0.82</span><i>→</i><span class="drop">B₂ · 0.41</span></div><div><span class="drop">B₃ · 0.12</span></div></div></div></div><figcaption>Illustration only. At K = 3, the shaded nodes A₁, B₁ and A₂ go to the verifier. Outlined nodes are skipped.</figcaption></figure>
+<p>B₂ would add 0.41 expected tokens. If recent throughput is one token per millisecond and checking it costs another 0.5 ms, the estimated gain is negative. If it fits in an already allocated graph at no extra cost, the same candidate becomes worthwhile.</p>
+<h3>What gets written back?</h3>
+<p>Qwen3 checks the selected paths together. If it agrees with A₁ but rejects A₂, the system emits A₁ followed by Qwen3’s correction. It keeps the matched prefix in the key–value cache, discards unused branches and makes finished slots available to new requests.</p>
+<p class="source">This example illustrates the decision rule. The actual controller compares feasible verification sizes for the whole batch and uses smoothed token and time counts from recent steps.</p>
+
+  </div>
+  <footer class="printfoot"><a href="https://guyong1449.github.io/research/#walkthrough">guyong1449.github.io/research/</a><span>December 2026　 <b>02 / 06</b></span></footer>
+</section>
+<section id="throughput" class="sheet sheet-3" aria-labelledby="title-3">
+  <div class="running"><b>Ruoying Wang</b><span>ML Systems and Efficient Inference</span></div>
+  <div class="body">
+    <p class="topic">BatchSpec   /   Measurements</p>
+    <h2 id="title-3">Fewer tokens per round, more per second?</h2>
+    <p class="lead">On SpecBench at 32 concurrent requests, dynamic routing increased end-to-end throughput by <strong>26.9%</strong> even though the model accepted slightly fewer draft tokens per round. Shorter rounds more than offset the drop.</p>
+<h3>Which vocabulary is fastest as the batch grows?</h3>
+<p>I kept draft depth at five and enabled adaptive verification for all four paths. Only the draft vocabulary changed. Each run covered 480 SpecBench questions and 560 turns on Qwen3-8B and one NVIDIA L20.</p>
+<div class="tabwrap wide"><table><thead><tr><th scope="col">Concurrency</th><th scope="col">Full</th><th scope="col">Per-parent 2K</th><th scope="col">Shared 34K</th><th scope="col">Switch</th><th scope="col">Gain</th></tr></thead>
+<tbody><tr><th scope="row">4</th><td>324.2</td><td>390.9</td><td>368.2</td><td>390.5</td><td>+20.5%</td></tr>
+<tr><th scope="row">8</th><td>539.2</td><td>632.2</td><td>617.4</td><td>635.3</td><td>+17.8%</td></tr>
+<tr><th scope="row">16</th><td>795.7</td><td>944.3</td><td>935.5</td><td>937.4</td><td>+17.8%</td></tr>
+<tr class="best"><th scope="row">32</th><td>937.3</td><td>1,145.0</td><td>1,183.1</td><td>1,189.0</td><td>+26.9%</td></tr>
+</tbody></table></div>
+<p class="note">End-to-end tokens/s. At 32 requests, full-vocabulary drafting produced 133,110 tokens in 142.02 s. Switch produced 132,817 in 111.70 s. Each gain uses the full vocabulary as its baseline.</p>
+<p>At four requests the 2K shortlist beat the shared matrix. The order reversed at 32. At that point Switch averaged <strong>1.83 accepted draft tokens</strong> per request per round, down from 1.89 with the full vocabulary.</p>
+<h3>Does the gain hold with full-tree verification?</h3>
+<p>In a separate experiment I disabled adaptive verification and kept five draft steps. Switch improved throughput in all 14 comparisons across GSM8K (1,319 problems) and HumanEval (164 problems).</p>
+<div class="selector" data-picker="batch" hidden><span class="label">Dataset</span><div class="switcher" role="group" aria-label="Dataset"><button type="button" data-key="gsm8k" aria-pressed="true">GSM8K</button><button type="button" data-key="humaneval" aria-pressed="false">HumanEval</button></div></div><div class="interactive" data-viz="batch" hidden></div><div class="backup" data-for="batch"><div class="tabwrap wide compact"><table><thead><tr><th scope="col">Batch</th><th scope="col">GSM8K</th><th scope="col">Gain</th><th scope="col">HumanEval</th><th scope="col">Gain</th></tr></thead>
+<tbody><tr><th scope="row">1</th><td>139.2 → 173.7</td><td>+24.7%</td><td>76.2 → 94.9</td><td>+24.5%</td></tr>
+<tr><th scope="row">2</th><td>261.7 → 331.2</td><td>+26.6%</td><td>143.4 → 181.4</td><td>+26.5%</td></tr>
+<tr><th scope="row">4</th><td>486.8 → 594.9</td><td>+22.2%</td><td>264.7 → 325.9</td><td>+23.1%</td></tr>
+<tr><th scope="row">8</th><td>705.6 → 814.4</td><td>+15.4%</td><td>386.4 → 447.5</td><td>+15.8%</td></tr>
+<tr><th scope="row">16</th><td>810.6 → 891.3</td><td>+10.0%</td><td>443.5 → 486.9</td><td>+9.8%</td></tr>
+<tr><th scope="row">32</th><td>851.9 → 932.0</td><td>+9.4%</td><td>475.5 → 515.5</td><td>+8.4%</td></tr>
+<tr><th scope="row">64</th><td>895.0 → 958.0</td><td>+7.0%</td><td>484.4 → 529.0</td><td>+9.2%</td></tr>
+</tbody></table></div>
+</div><p class="note">Full vocabulary and Switch, in tokens/s. On GSM8K, the gain fell from 26.6% at two requests to 7.0% at 64. A faster draft matters less when verification takes a larger share of the step.</p>
+<p class="source">Throughput counts all output tokens over elapsed service time, including prefill and excluding model load and warmup. Both tests isolate vocabulary choice at fixed depth.</p>
+
+  </div>
+  <footer class="printfoot"><a href="https://guyong1449.github.io/research/#throughput">guyong1449.github.io/research/</a><span>December 2026　 <b>03 / 06</b></span></footer>
+</section>
+<section id="memoir" class="sheet sheet-4" aria-labelledby="title-4">
+  <div class="running"><b>Ruoying Wang</b><span>ML Systems and Efficient Inference</span></div>
+  <div class="body">
+    <p class="topic">MEMOIR   /   Mobile GUI agents</p>
+    <h2 id="title-4">When can an agent skip repeated reasoning?</h2>
+    <p class="lead">A phone agent may spend a hundred tokens describing a screen just to produce one tap. In MEMOIR, I helped design rules for locating controls and two checks for reusing a rule. I also implemented the VisionZip baseline to test the effect of pruning visual tokens alone.</p>
+<h3>Learn a rule from successful actions</h3>
+<p>Each successful step supplies an instruction, screenshot, accessibility tree, action history and expected action. A rule filters controls by action, finds an anchor, adds nearby context and fills the action arguments. Replay keeps rules that reproduce the right action. Similar cases are grouped to learn when a rule is reliable.</p>
+<figure class="figure"><ol class="diagram" style="--n:4"><li class="node"><b>Read the screen</b><span>Encode the instruction, UI structure and history</span></li><li class="node"><b>Check similarity</b><span>Reject rules far from past successes by cosine distance</span></li><li class="node"><b>Predict success</b><span>Boosted trees estimate each rule’s chance of success</span></li><li class="node"><b>Return an action</b><span>Try the least costly reliable option first</span></li></ol><figcaption>At runtime the first check filters unfamiliar layouts. The second asks whether this rule is likely to work for the current instruction.</figcaption></figure>
+<div class="example"><h3>Example · “Tap Search”</h3>
+<p>If the rule finds a search control in the toolbar, the vision-language model can read a crop and return the tap coordinates directly. If the crop lacks context, a wider view may qualify. With no reliable rule, the agent reasons over the full screen. A deterministic action such as waiting can skip the model entirely.</p>
+</div>
+<h3>What actually makes a step faster?</h3>
+<div class="tabwrap wide"><table><thead><tr><th scope="col">Method</th><th scope="col">Visual tokens</th><th scope="col">Output tokens</th><th scope="col">Latency</th><th scope="col">Accuracy</th></tr></thead>
+<tbody><tr><th scope="row">Chain of thought</th><td>997</td><td>124</td><td>3,314 ms</td><td>65.2%</td></tr>
+<tr><th scope="row">VisionZip</th><td>546</td><td>123</td><td>3,330 ms</td><td>65.2%</td></tr>
+<tr class="best"><th scope="row">MEMOIR</th><td>382</td><td>26</td><td>1,019 ms</td><td>69.3%</td></tr>
+</tbody></table></div>
+<p>VisionZip removed 451 visual tokens but left decoding almost unchanged. The GPU processes image tokens in parallel, while the model generates output one token at a time. MEMOIR removed 98 output tokens per step on average, making each step <strong>3.25× faster</strong> and raising accuracy by <strong>4.1 percentage points</strong>.</p>
+<p class="source">MEMOIR manuscript, Tables 3 and 5. AndroidControl, Qwen3-VL-8B on H20, batch size 1. Accuracy measures low-level instructions per step. Simply disabling reasoning took 959 ms but reduced accuracy to 62.7%.</p>
+
+  </div>
+  <footer class="printfoot"><a href="https://guyong1449.github.io/research/#memoir">guyong1449.github.io/research/</a><span>December 2026　 <b>04 / 06</b></span></footer>
+</section>
+<section id="foxtail" class="sheet sheet-5" aria-labelledby="title-5">
+  <div class="running"><b>Ruoying Wang</b><span>ML Systems and Efficient Inference</span></div>
+  <div class="body">
+    <p class="topic">Foxtail   /   EdgeFlow on Hexagon v79</p>
+    <h2 id="title-5">Can the matrix unit keep up with the data?</h2>
+    <p class="lead">I participated in the Foxtail project in EdgeFlow. On the Snapdragon 8 Elite, the question was how to keep the matrix unit busy while moving as little weight data as possible. That depends on the number of tokens processed together.</p>
+<h3>One copy of the weights, two ways to use it</h3>
+<p>A linear layer multiplies the input activations A by a weight matrix W to produce Y. Each row of A represents one token. Foxtail stores a 5-bit weight as a signed 4-bit value plus a separate 1-bit correction, with a scale for each part.</p>
+<figure class="figure"><div class="twoway"><div class="path"><b>Decode · one row</b>A single request adds one token at a time. That fills only one row of a 64-row matrix tile. The HVX vector unit uses lookup tables directly on the packed weights.</div><div class="path"><b>Prefill · many rows</b>The prompt supplies many tokens at once. They reuse the same weights, so the HMX matrix unit can process full tiles. Now the bottleneck can shift to preparing the next tile.</div></div>
+</figure>
+<h3>How a 5-bit tile moves through Hexagon</h3>
+<figure class="figure"><ol class="diagram" style="--n:4"><li class="node"><b>DMA · transfer</b><span>Bring packed weights into fast on-chip memory (VTCM)</span></li><li class="node"><b>HVX · prepare</b><span>Quantize activations to 8 bits and separate the two weight planes</span></li><li class="node"><b>HMX · multiply</b><span>Multiply by the residual and the main plane separately</span></li><li class="node"><b>HVX · combine</b><span>Scale and sum in FP32, then write FP16 output</span></li></ol><figcaption>This direct low-bit path is called UBIT. It avoids reconstructing the entire weight tile in FP16.</figcaption></figure>
+<h3>Why stagger the vector work?</h3>
+<p>HVX and HMX share on-chip bandwidth. Running more vector workers can slow the matrix multiply. In the 5-bit pipeline, one worker finishes the previous result and then prepares a future tile while HMX runs.</p>
+<div class="schedule"><div class="ruler">Time →</div><div class="lane"><b>HMX</b><div class="tracktime"><span>Multiply 2</span></div><div class="tracktime"><span>Multiply 3</span></div></div><div class="lane"><b>HVX</b><div class="tracktime"><span>Finish 1</span><span>Prepare 3</span></div><div class="tracktime"><span>Finish 2</span><span>Prepare 4</span></div></div></div><p class="note">Schematic timing. If “Finish 1” and “Prepare 3” together outlast “Multiply 2”, HMX must wait. The useful overlap depends on the relative durations of all three operations.</p>
+
+  </div>
+  <footer class="printfoot"><a href="https://guyong1449.github.io/research/#foxtail">guyong1449.github.io/research/</a><span>December 2026　 <b>05 / 06</b></span></footer>
+</section>
+<section id="measurements" class="sheet sheet-6" aria-labelledby="title-6">
+  <div class="running"><b>Ruoying Wang</b><span>ML Systems and Efficient Inference</span></div>
+  <div class="body">
+    <p class="topic">Foxtail   /   Hardware measurements</p>
+    <h2 id="title-6">Why does slower prefill still finish first?</h2>
+    <p class="lead">For a prompt of 1,024 tokens and an answer of 128 tokens, Foxtail’s 5-bit path processed the prompt more slowly than llama.cpp. It then decoded <strong>24.0% faster</strong>. The whole request took <strong>3.10 instead of 3.71 seconds</strong>, a 16.4% reduction.</p>
+<h3>How much work goes into preparing the weights?</h3>
+<p>Dequant converts each tile to FP16. Unpack expands compatible weights to integers that fit in 8 bits and uses one matrix multiply. UBIT keeps the planes separate. At 5 bits, that saves preparation at the cost of two matrix operations per block.</p>
+<div class="selector" data-picker="bits" hidden><span class="label">Weight precision</span><div class="switcher" role="group" aria-label="Weight precision"><button type="button" data-key="4" aria-pressed="false">4-bit</button><button type="button" data-key="5" aria-pressed="true">5-bit</button><button type="button" data-key="6" aria-pressed="false">6-bit</button></div></div><div class="interactive" data-viz="bits" hidden></div><div class="backup" data-for="bits"><div class="tabwrap wide"><table><thead><tr><th scope="col">5-bit weights</th><th scope="col">Prefill (tok/s)</th><th scope="col">Decode (tok/s)</th><th scope="col">Total</th></tr></thead>
+<tbody><tr><th scope="row">Dequant</th><td>1,730</td><td>46.2</td><td>3.66 s</td></tr>
+<tr><th scope="row">Unpack</th><td>2,342</td><td>46.7</td><td>3.18 s</td></tr>
+<tr class="best"><th scope="row">UBIT</th><td>2,945</td><td>46.5</td><td>3.10 s</td></tr>
+<tr><th scope="row">llama.cpp Q5_K_0</th><td>3,437</td><td>37.5</td><td>3.71 s</td></tr>
+</tbody></table></div>
+</div><p class="note">Team results for Llama 3.2-1B on a Xiaomi 15 Pro, Snapdragon 8 Elite. All four paths use Hexagon. Higher throughput and lower total time are better.</p>
+<p>With the same packed layout, 5-bit UBIT reached <strong>2,945 tokens/s</strong> in prefill, up from <strong>1,730</strong> with Dequant. The llama.cpp format still processed the prompt at 3,437 tokens/s. A workload with a much longer prompt or a shorter answer could change the trade-off.</p>
+<h3>Why the best path can change at six bits</h3>
+<p>UBIT now needs three matrix calls per block. Unpack can trade extra vector work for one matrix call if the scales line up. In an instrumented trace of the first feed-forward layer, Unpack took <strong>11.33 ms</strong> and UBIT took 14.65 ms. In the full prefill benchmark, UBIT still led 2,378 to 2,122 tokens/s. A single layer cannot predict the full run.</p>
+<div class="example"><h3>When does fusing two operations help?</h3>
+<p>In a separate 5-bit trace, fusion cut the standalone activation stage from 1,399 to 809 μs. The preceding projection grew from 3,220 to 4,189 μs. With different schedules and clocks, the full layer stayed near 11.6 ms in both runs.</p>
+</div>
+<p class="source">Foxtail team measurements. Each row uses the run with the fastest prefill of three, with decode and total time from that same run. Runtime settings varied, including tracing on 5-bit Unpack. The comparisons describe complete configurations.</p>
+
+  </div>
+  <footer class="printfoot"><a href="https://guyong1449.github.io/research/#measurements">guyong1449.github.io/research/</a><span>December 2026　 <b>06 / 06</b></span></footer>
+</section>
+  </main>
+  <footer class="wrap sitefoot">
+    <nav aria-label="More">
+      <a href="#top">Back to top</a>
+      <a href="/">Research homepage</a>
+      <a href="/files/ruoying-wang-research.pdf" download>Download all six pages</a>
+      <a href="mailto:rw335@duke.edu">rw335@duke.edu</a>
+    </nav>
+  </footer>
+  <script id="measurements-data" type="application/json">{"batch":{"gsm8k":[[1,139.22491,173.66678,24.7383],[2,261.67187,331.21984,26.57832],[4,486.78361,594.86371,22.2029],[8,705.63745,814.43411,15.41821],[16,810.55915,891.29202,9.96015],[32,851.9207,932.04159,9.40474],[64,895.00896,958.00619,7.03873]],"humaneval":[[1,76.22336,94.86973,24.46279],[2,143.38448,181.38852,26.50499],[4,264.66731,325.91839,23.14267],[8,386.40909,447.52355,15.816],[16,443.49565,486.89939,9.78674],[32,475.48773,515.54415,8.42428],[64,484.43478,528.98372,9.19606]]},"bits":{"4":[[2688,54.1,3.01],[2500,55.3,2.72],[3638,54.7,2.62],[3423,36.0,3.86]],"5":[[1730,46.2,3.66],[2342,46.7,3.18],[2945,46.5,3.1],[3437,37.5,3.71]],"6":[[1259,41.4,4.22],[2122,39.5,3.73],[2378,42.4,3.45],[3216,34.0,4.08]]}}</script>
+
+</body>
+</html>
